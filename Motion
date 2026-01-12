@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Motion-Lite (Local) — Collins OS</title>
+  <style>
+    :root { font-family: -apple-system, system-ui, Segoe UI, Roboto, Arial; }
+    body { margin: 0; background:#0b0c10; color:#e8e8e8; }
+    header { padding: 14px 16px; border-bottom: 1px solid #222; position: sticky; top: 0; background:#0b0c10; z-index: 10;}
+    h1 { margin: 0; font-size: 16px; letter-spacing: .5px; }
+    main { padding: 16px; display: grid; gap: 14px; max-width: 1100px; margin: 0 auto; }
+    .card { background:#111319; border: 1px solid #222; border-radius: 12px; padding: 14px; }
+    .row { display:flex; gap:10px; flex-wrap: wrap; align-items: end; }
+    label { font-size: 12px; opacity: .85; display:block; margin-bottom: 6px; }
+    input, select, button, textarea {
+      background:#0f1117; color:#e8e8e8; border:1px solid #2a2f3a; border-radius:10px;
+      padding: 10px; font-size: 14px;
+    }
+    input[type="number"]{ width: 120px; }
+    input[type="datetime-local"]{ width: 250px; }
+    input[type="date"]{ width: 170px; }
+    button { cursor:pointer; border:1px solid #3a4150; }
+    button.primary { background:#1f6feb; border-color:#1f6feb; }
+    button.danger { background:#b42318; border-color:#b42318; }
+    button.good { background:#0e8a2a; border-color:#0e8a2a; }
+    button:active { transform: translateY(1px); }
+    .two { display:grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 920px){ .two{ grid-template-columns: 1fr; } }
+    table { width:100%; border-collapse: collapse; }
+    th, td { text-align:left; padding: 10px; border-bottom: 1px solid #222; vertical-align: top; }
+    th { font-size: 12px; opacity: .8; text-transform: uppercase; letter-spacing: .06em; }
+    .pill { display:inline-block; padding: 3px 8px; border:1px solid #2a2f3a; border-radius: 999px; font-size: 12px; opacity:.95; }
+    .muted { opacity:.7; }
+    .small { font-size: 12px; }
+    .right { margin-left:auto; display:flex; gap:10px; flex-wrap: wrap; }
+    .split { display:flex; gap:10px; flex-wrap: wrap; align-items:center; justify-content: space-between; }
+    .warn { color:#ffcc66; }
+    .ok { color:#9be9a8; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .hr { height:1px; background:#222; margin: 12px 0; }
+  </style>
+</head>
+<body>
+
+<header class="split">
+  <h1>Motion-Lite (Local) <span class="muted">— Collins OS</span></h1>
+  <div class="right">
+    <button id="quickBtn" class="good">Quick Build: Collins Day</button>
+    <button id="icsBtn">Export .ICS</button>
+    <button id="exportBtn">Export JSON</button>
+    <button class="danger" id="resetBtn">Reset</button>
+  </div>
+</header>
+
+<main>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Day start</label>
+        <input id="dayStart" type="datetime-local" />
+      </div>
+      <div>
+        <label>Day end</label>
+        <input id="dayEnd" type="datetime-local" />
+      </div>
+      <div>
+        <label>Min break between blocks (min)</label>
+        <input id="breakMin" type="number" min="0" step="5" value="5" />
+      </div>
+      <div>
+        <label>Min task block (min)</label>
+        <input id="minBlock" type="number" min="5" step="5" value="15" />
+      </div>
+      <div>
+        <label>Fill idle gaps with</label>
+        <select id="idleFillMode">
+          <option value="off">Off</option>
+          <option value="approved" selected>Approved Actions</option>
+        </select>
+      </div>
+
+      <div class="right">
+        <button id="buildBtn" class="primary">Build Schedule</button>
+        <button id="rebuildBtn">Rebuild (Keep Done)</button>
+      </div>
+    </div>
+
+    <div class="small muted" style="margin-top:10px">
+      Scheduling order:
+      <span class="pill">Fixed events</span> →
+      <span class="pill">Kept done blocks</span> →
+      <span class="pill">Routines</span> →
+      <span class="pill">Tasks by due date</span> then <span class="pill">priority</span>.
+      Idle gaps optionally filled with <span class="pill">approved actions</span>.
+    </div>
+  </div>
+
+  <div class="two">
+
+    <div class="card">
+      <h2 style="margin:0 0 10px 0; font-size:14px;">Add Task</h2>
+      <div class="row">
+        <div style="flex:1; min-width:240px;">
+          <label>Task name</label>
+          <input id="tName" placeholder="Finish 303 panel" style="width:100%" />
+        </div>
+        <div>
+          <label>Duration (min)</label>
+          <input id="tDur" type="number" min="5" step="5" value="45" />
+        </div>
+        <div>
+          <label>Priority</label>
+          <select id="tPri">
+            <option value="3">3 (High)</option>
+            <option value="2" selected>2 (Med)</option>
+            <option value="1">1 (Low)</option>
+          </select>
+        </div>
+        <div>
+          <label>Due (date)</label>
+          <input id="tDue" type="date" />
+        </div>
+        <div class="right">
+          <button id="addTaskBtn" class="primary">Add</button>
+        </div>
+      </div>
+      <div id="tasksWrap" style="margin-top:12px;"></div>
+
+      <div class="hr"></div>
+
+      <h2 style="margin:0 0 10px 0; font-size:14px;">Daily Scorecard</h2>
+      <div class="row">
+        <div style="min-width:240px; flex:1;">
+          <label>Score (0–5)</label>
+          <input id="scoreVal" type="number" min="0" max="5" step="1" value="5" />
+          <div class="small muted" style="margin-top:6px">
+            If score < <span class="pill">4</span>, tomorrow gets a penalty block automatically.
+          </div>
+        </div>
+        <div class="right">
+          <button id="applyScoreBtn" class="primary">Apply Score → Add Penalty</button>
+        </div>
+      </div>
+      <div id="scoreMsg" class="small" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 10px 0; font-size:14px;">Add Fixed Event</h2>
+      <div class="row">
+        <div style="flex:1; min-width:240px;">
+          <label>Event name</label>
+          <input id="eName" placeholder="Daycare drop / Client meeting" style="width:100%" />
+        </div>
+        <div>
+          <label>Start</label>
+          <input id="eStart" type="datetime-local" />
+        </div>
+        <div>
+          <label>End</label>
+          <input id="eEnd" type="datetime-local" />
+        </div>
+        <div class="right">
+          <button id="addEventBtn" class="primary">Add</button>
+        </div>
+      </div>
+      <div id="eventsWrap" style="margin-top:12px;"></div>
+
+      <div class="hr"></div>
+
+      <h2 style="margin:0 0 10px 0; font-size:14px;">Routines (Auto Blocks)</h2>
+      <div class="row">
+        <div style="flex:1; min-width:240px;">
+          <label>Morning routine (start time)</label>
+          <input id="rMorningStart" type="datetime-local" />
+        </div>
+        <div>
+          <label>Morning duration (min)</label>
+          <input id="rMorningDur" type="number" min="0" step="5" value="60" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <div style="flex:1; min-width:240px;">
+          <label>Shutdown routine (start time)</label>
+          <input id="rShutdownStart" type="datetime-local" />
+        </div>
+        <div>
+          <label>Shutdown duration (min)</label>
+          <input id="rShutdownDur" type="number" min="0" step="5" value="30" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <div class="right">
+          <button id="saveRoutinesBtn" class="primary">Save Routines</button>
+        </div>
+      </div>
+      <div class="small muted">
+        These get placed every time you build the schedule.
+      </div>
+    </div>
+
+  </div>
+
+  <div class="card">
+    <div class="split">
+      <h2 style="margin:0; font-size:14px;">Today’s Schedule</h2>
+      <div class="small muted">Tap “Done” on blocks you completed. Rebuild keeps done blocks.</div>
+    </div>
+    <div id="scheduleWrap" style="margin-top:12px;"></div>
+    <div id="conflicts" class="small warn" style="margin-top:10px;"></div>
+  </div>
+
+</main>
+
+<script>
+  // ===== Utilities =====
+  const $ = (id) => document.getElementById(id);
+  const uid = () => Math.random().toString(16).slice(2) + Date.now().toString(16);
+
+  function toDTLocalValue(d){
+    const pad = (n)=> String(n).padStart(2,'0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function parseDTLocal(s){ return new Date(s); }
+  function fmtTime(d){
+    const pad = (n)=> String(n).padStart(2,'0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function minsBetween(a,b){ return Math.round((b - a)/60000); }
+  function addMins(d, m){ return new Date(d.getTime() + m*60000); }
+  function clampDateToDay(date, dayStart, dayEnd){
+    if(date < dayStart) return new Date(dayStart);
+    if(date > dayEnd) return new Date(dayEnd);
+    return date;
+  }
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, s=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;" }[s]));
+  }
+
+  // ===== Storage =====
+  const KEY = "motion_lite_collins_v2";
+  function load(){
+    try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; }
+  }
+  function save(state){ localStorage.setItem(KEY, JSON.stringify(state)); }
+
+  // ===== State =====
+  let state = load() || {
+    dayStart: null,
+    dayEnd: null,
+    breakMin: 5,
+    minBlock: 15,
+    idleFillMode: "approved",
+    tasks: [],
+    events: [],
+    routines: {
+      morningStartISO: null,
+      morningDurMin: 60,
+      shutdownStartISO: null,
+      shutdownDurMin: 30
+    },
+    schedule: [] // blocks: {id, type, name, start, end, done, taskId?, eventId?, meta?}
+  };
+
+  // ===== Default day window (today 6:00-21:00) =====
+  (function initDayWindow(){
+    const now = new Date();
+    const start = new Date(now); start.setHours(6,0,0,0);
+    const end = new Date(now); end.setHours(21,0,0,0);
+    if(!state.dayStart) state.dayStart = start.toISOString();
+    if(!state.dayEnd) state.dayEnd = end.toISOString();
+
+    // Defaults for routines
+    if(!state.routines.morningStartISO){
+      const m = new Date(now); m.setHours(6,0,0,0);
+      state.routines.morningStartISO = m.toISOString();
+    }
+    if(!state.routines.shutdownStartISO){
+      const s = new Date(now); s.setHours(20,30,0,0);
+      state.routines.shutdownStartISO = s.toISOString();
+    }
+  })();
+
+  // ===== Render =====
+  function render(){
+    $("dayStart").value = toDTLocalValue(new Date(state.dayStart));
+    $("dayEnd").value = toDTLocalValue(new Date(state.dayEnd));
+    $("breakMin").value = state.breakMin;
+    $("minBlock").value = state.minBlock;
+    $("idleFillMode").value = state.idleFillMode;
+
+    $("rMorningStart").value = toDTLocalValue(new Date(state.routines.morningStartISO));
+    $("rMorningDur").value = state.routines.morningDurMin;
+    $("rShutdownStart").value = toDTLocalValue(new Date(state.routines.shutdownStartISO));
+    $("rShutdownDur").value = state.routines.shutdownDurMin;
+
+    renderTasks();
+    renderEvents();
+    renderSchedule();
+  }
+
+  function renderTasks(){
+    const wrap = $("tasksWrap");
+    if(state.tasks.length === 0){
+      wrap.innerHTML = `<div class="small muted">No tasks yet.</div>`;
+      return;
+    }
+    const rows = state.tasks
+      .slice()
+      .sort((a,b)=> (a.done===b.done? 0 : a.done? 1 : -1))
+      .map(t=> `
+        <tr>
+          <td>
+            <div><strong>${escapeHtml(t.name)}</strong></div>
+            <div class="small muted">${t.remainingMin} / ${t.durationMin} min remaining</div>
+          </td>
+          <td><span class="pill">P${t.priority}</span></td>
+          <td class="small">${t.dueDate || "<span class='muted'>None</span>"}</td>
+          <td>
+            <button data-act="doneTask" data-id="${t.id}">${t.done ? "Undone" : "Done"}</button>
+            <button data-act="delTask" data-id="${t.id}">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Task</th><th>Priority</th><th>Due</th><th>Actions</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+    wrap.querySelectorAll("button").forEach(btn=>{
+      btn.addEventListener("click", ()=> handleTaskAction(btn.dataset.act, btn.dataset.id));
+    });
+  }
+
+  function renderEvents(){
+    const wrap = $("eventsWrap");
+    if(state.events.length === 0){
+      wrap.innerHTML = `<div class="small muted">No fixed events yet.</div>`;
+      return;
+    }
+    const rows = state.events
+      .slice()
+      .sort((a,b)=> new Date(a.start) - new Date(b.start))
+      .map(e=> `
+        <tr>
+          <td><strong>${escapeHtml(e.name)}</strong></td>
+          <td class="small">${fmtTime(new Date(e.start))}–${fmtTime(new Date(e.end))}</td>
+          <td><button data-act="delEvent" data-id="${e.id}">Delete</button></td>
+        </tr>
+      `).join("");
+
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Event</th><th>Time</th><th>Actions</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+    wrap.querySelectorAll("button").forEach(btn=>{
+      btn.addEventListener("click", ()=> handleEventAction(btn.dataset.act, btn.dataset.id));
+    });
+  }
+
+  function renderSchedule(){
+    const wrap = $("scheduleWrap");
+    const conflicts = $("conflicts");
+    conflicts.textContent = "";
+
+    if(state.schedule.length === 0){
+      wrap.innerHTML = `<div class="small muted">No schedule built yet. Add tasks/events → Build Schedule.</div>`;
+      return;
+    }
+
+    const blocks = state.schedule.slice().sort((a,b)=> new Date(a.start) - new Date(b.start));
+
+    // Conflict detection
+    const errs = [];
+    for(let i=0;i<blocks.length-1;i++){
+      const a = blocks[i], b = blocks[i+1];
+      if(new Date(a.end) > new Date(b.start)){
+        errs.push(`Overlap: "${a.name}" and "${b.name}"`);
+      }
+    }
+    if(errs.length) conflicts.textContent = "Conflicts: " + errs.join(" | ");
+
+    const rows = blocks.map(bl=>{
+      const s = new Date(bl.start), e = new Date(bl.end);
+      const dur = minsBetween(s,e);
+      const tag =
+        bl.type === "event" ? "Fixed" :
+        bl.type === "routine" ? "Routine" :
+        bl.type === "idle" ? "Idle Fill" :
+        bl.type === "penalty" ? "Penalty" :
+        "Task";
+
+      return `
+        <tr>
+          <td class="small">${fmtTime(s)}–${fmtTime(e)}<div class="muted">${dur} min</div></td>
+          <td>
+            <div><strong>${escapeHtml(bl.name)}</strong> <span class="pill">${tag}</span></div>
+            <div class="small muted">${bl.type==="task" ? `Task block` : bl.type==="event" ? "Fixed event" : ""}</div>
+          </td>
+          <td>
+            <button data-act="doneBlock" data-id="${bl.id}">${bl.done ? "Undone" : "Done"}</button>
+            <button data-act="delBlock" data-id="${bl.id}">Remove</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    wrap.innerHTML = `
+      <table>
+        <thead><tr><th>Time</th><th>Block</th><th>Actions</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+
+    wrap.querySelectorAll("button").forEach(btn=>{
+      btn.addEventListener("click", ()=> handleScheduleAction(btn.dataset.act, btn.dataset.id));
+    });
+  }
+
+  // ===== Actions =====
+  function handleTaskAction(act,id){
+    if(act==="delTask"){
+      state.tasks = state.tasks.filter(t=>t.id!==id);
+      state.schedule = state.schedule.filter(b=>b.taskId!==id);
+    }
+    if(act==="doneTask"){
+      const t = state.tasks.find(t=>t.id===id);
+      if(t){
+        t.done = !t.done;
+        t.remainingMin = t.done ? 0 : t.durationMin;
+      }
+    }
+    save(state); render();
+  }
+
+  function handleEventAction(act,id){
+    if(act==="delEvent"){
+      state.events = state.events.filter(e=>e.id!==id);
+      state.schedule = state.schedule.filter(b=>!(b.type==="event" && b.eventId===id));
+    }
+    save(state); render();
+  }
+
+  function handleScheduleAction(act,id){
+    if(act==="delBlock"){
+      state.schedule = state.schedule.filter(b=>b.id!==id);
+    }
+    if(act==="doneBlock"){
+      const b = state.schedule.find(b=>b.id===id);
+      if(b){
+        b.done = !b.done;
+        if(b.type==="task" && b.taskId){
+          const t = state.tasks.find(t=>t.id===b.taskId);
+          if(t){
+            const s = new Date(b.start), e = new Date(b.end);
+            const dur = minsBetween(s,e);
+            if(b.done){
+              t.remainingMin = Math.max(0, t.remainingMin - dur);
+              if(t.remainingMin===0) t.done = true;
+            } else {
+              t.remainingMin = Math.min(t.durationMin, t.remainingMin + dur);
+              t.done = false;
+            }
+          }
+        }
+      }
+    }
+    save(state); render();
+  }
+
+  // ===== Scheduling Engine =====
+  function buildSchedule({keepDone=false}){
+    const dayStart = parseDTLocal($("dayStart").value);
+    const dayEnd = parseDTLocal($("dayEnd").value);
+    const breakMin = Number($("breakMin").value || 0);
+    const minBlock = Number($("minBlock").value || 15);
+    const idleFillMode = $("idleFillMode").value;
+
+    state.dayStart = dayStart.toISOString();
+    state.dayEnd = dayEnd.toISOString();
+    state.breakMin = breakMin;
+    state.minBlock = minBlock;
+    state.idleFillMode = idleFillMode;
+
+    // Normalize tasks
+    state.tasks.forEach(t=>{
+      if(typeof t.remainingMin !== "number") t.remainingMin = t.durationMin;
+      if(typeof t.done !== "boolean") t.done = false;
+      if(t.done) t.remainingMin = 0;
+    });
+
+    // Convert fixed events into blocks (inside day window)
+    const eventBlocks = state.events.map(e=> ({
+      id: uid(),
+      type: "event",
+      name: e.name,
+      start: new Date(e.start).toISOString(),
+      end: new Date(e.end).toISOString(),
+      done: false,
+      eventId: e.id
+    })).filter(b=>{
+      const s = new Date(b.start), e = new Date(b.end);
+      return e > dayStart && s < dayEnd;
+    }).map(b=>{
+      b.start = clampDateToDay(new Date(b.start), dayStart, dayEnd).toISOString();
+      b.end = clampDateToDay(new Date(b.end), dayStart, dayEnd).toISOString();
+      return b;
+    });
+
+    // Keep done blocks (optional)
+    const keptDone = keepDone ? state.schedule.filter(b=>b.done).map(b=>({...b})) : [];
+
+    // Routines as blocks (morning + shutdown)
+    const routineBlocks = [];
+    const r = state.routines;
+
+    function addRoutine(name, startISO, durMin){
+      if(!startISO || !durMin || durMin<=0) return;
+      const s = new Date(startISO);
+      // align routine date to current day
+      const aligned = new Date(dayStart);
+      aligned.setHours(s.getHours(), s.getMinutes(), 0, 0);
+      const e = addMins(aligned, durMin);
+      // only if within day window
+      if(e > dayStart && aligned < dayEnd){
+        routineBlocks.push({
+          id: uid(),
+          type: "routine",
+          name,
+          start: clampDateToDay(aligned, dayStart, dayEnd).toISOString(),
+          end: clampDateToDay(e, dayStart, dayEnd).toISOString(),
+          done: false
+        });
+      }
+    }
+
+    addRoutine("Morning Routine (Water + Move + Cold + Plan)", r.morningStartISO, r.morningDurMin);
+    addRoutine("Shutdown (Scorecard + Prep + Phone Away)", r.shutdownStartISO, r.shutdownDurMin);
+
+    // Penalty blocks (events named [PENALTY] on the selected day)
+    const penaltyBlocks = state.events
+      .filter(e=> e.name.startsWith("[PENALTY]"))
+      .map(e=>({
+        id: uid(),
+        type:"penalty",
+        name: e.name.replace("[PENALTY] ", ""),
+        start: new Date(e.start).toISOString(),
+        end: new Date(e.end).toISOString(),
+        done:false,
+        eventId: e.id
+      }))
+      .filter(b=>{
+        const s = new Date(b.start), e = new Date(b.end);
+        return e > dayStart && s < dayEnd;
+      })
+      .map(b=>{
+        b.start = clampDateToDay(new Date(b.start), dayStart, dayEnd).toISOString();
+        b.end = clampDateToDay(new Date(b.end), dayStart, dayEnd).toISOString();
+        return b;
+      });
+
+    // Base blocks: fixed events + kept done + routines + penalties
+    let blocks = [...eventBlocks, ...keptDone, ...routineBlocks, ...penaltyBlocks];
+
+    // Remove duplicates by exact time+name (can happen with keptDone vs rebuilt)
+    blocks = dedupeBlocks(blocks);
+
+    // Sort blocks and compute gaps
+    blocks.sort((a,b)=> new Date(a.start) - new Date(b.start));
+
+    const gaps = computeGaps(dayStart, dayEnd, blocks);
+
+    // Sort tasks: due date asc (none last), priority desc, longer first
+    const tasks = state.tasks
+      .filter(t=> t.remainingMin > 0)
+      .slice()
+      .sort((a,b)=>{
+        const ad = a.dueDate ? new Date(a.dueDate) : null;
+        const bd = b.dueDate ? new Date(b.dueDate) : null;
+        if(ad && bd && ad.getTime() !== bd.getTime()) return ad - bd;
+        if(ad && !bd) return -1;
+        if(!ad && bd) return 1;
+        if(b.priority !== a.priority) return b.priority - a.priority;
+        return b.remainingMin - a.remainingMin;
+      });
+
+    // Fill gaps with tasks
+    const taskBlocks = fillGapsWithTasks(gaps, tasks, breakMin, minBlock);
+
+    // Optional idle fill for leftover gaps
+    const idleBlocks = (idleFillMode === "approved")
+      ? fillGapsWithIdle(computeGaps(dayStart, dayEnd, [...blocks, ...taskBlocks].sort((a,b)=> new Date(a.start)-new Date(b.start))), minBlock)
+      : [];
+
+    // Final schedule
+    state.schedule = [...blocks, ...taskBlocks, ...idleBlocks].sort((a,b)=> new Date(a.start) - new Date(b.start));
+    save(state);
+    render();
+  }
+
+  function dedupeBlocks(blocks){
+    const seen = new Set();
+    const out = [];
+    for(const b of blocks){
+      const key = `${b.type}|${b.name}|${b.start}|${b.end}`;
+      if(seen.has(key)) continue;
+      seen.add(key);
+      out.push(b);
+    }
+    return out;
+  }
+
+  function computeGaps(dayStart, dayEnd, sortedBlocks){
+    const gaps = [];
+    let cursor = new Date(dayStart);
+
+    for(const b of sortedBlocks){
+      const bs = new Date(b.start);
+      const be = new Date(b.end);
+      if(be <= dayStart || bs >= dayEnd) continue;
+
+      if(bs > cursor){
+        gaps.push({start: new Date(cursor), end: new Date(bs)});
+      }
+      cursor = new Date(Math.max(cursor.getTime(), be.getTime()));
+    }
+    if(cursor < dayEnd){
+      gaps.push({start: new Date(cursor), end: new Date(dayEnd)});
+    }
+    return gaps.filter(g=> g.end > g.start);
+  }
+
+  function fillGapsWithTasks(gaps, tasks, breakMin, minBlock){
+    const taskBlocks = [];
+    for(const gap of gaps){
+      let gStart = new Date(gap.start);
+      const gEnd = new Date(gap.end);
+
+      while(true){
+        if(taskBlocks.length > 0){
+          gStart = addMins(gStart, breakMin);
+        }
+        const available = minsBetween(gStart, gEnd);
+        if(available < minBlock) break;
+
+        const t = tasks.find(x=> x.remainingMin > 0);
+        if(!t) break;
+
+        const blockMin = Math.min(available, t.remainingMin);
+
+        if(blockMin < minBlock && t.remainingMin > minBlock) break;
+
+        const bl = {
+          id: uid(),
+          type: "task",
+          name: t.name + (blockMin < t.remainingMin ? " (part)" : ""),
+          start: new Date(gStart).toISOString(),
+          end: addMins(gStart, blockMin).toISOString(),
+          done: false,
+          taskId: t.id
+        };
+        taskBlocks.push(bl);
+        t.remainingMin -= blockMin;
+        gStart = new Date(bl.end);
+      }
+    }
+    return taskBlocks;
+  }
+
+  function fillGapsWithIdle(gaps, minBlock){
+    const approved = [
+      "Walk (No Phone)",
+      "Mobility / Stretch",
+      "Clean / Organize",
+      "Plan next block (1 page)",
+      "Hydration + Meal Prep",
+      "Outside sunlight reset"
+    ];
+    const idleBlocks = [];
+    let i = 0;
+
+    for(const gap of gaps){
+      let s = new Date(gap.start);
+      const e = new Date(gap.end);
+      while(minsBetween(s,e) >= minBlock){
+        const slot = Math.min(minsBetween(s,e), 30); // cap idle fills to 30m chunks
+        idleBlocks.push({
+          id: uid(),
+          type: "idle",
+          name: approved[i % approved.length],
+          start: s.toISOString(),
+          end: addMins(s, slot).toISOString(),
+          done: false
+        });
+        s = addMins(s, slot);
+        i++;
+      }
+    }
+    return idleBlocks;
+  }
+
+  // ===== Score → Penalty Engine =====
+  function applyScore(){
+    const score = Number($("scoreVal").value || 0);
+    const msg = $("scoreMsg");
+    msg.textContent = "";
+
+    if(score >= 4){
+      msg.innerHTML = `<span class="ok">Score ${score}/5. No penalty.</span>`;
+      return;
+    }
+
+    // Add a penalty event TOMORROW (default 20 minutes) at 6:00pm
+    const dayStart = new Date(state.dayStart);
+    const tomorrow = new Date(dayStart);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(18,0,0,0);
+    const end = addMins(tomorrow, 20);
+
+    const penaltyName = "[PENALTY] Extra Work Set (Pushups + Walk)";
+    state.events.push({
+      id: uid(),
+      name: penaltyName,
+      start: tomorrow.toISOString(),
+      end: end.toISOString()
+    });
+
+    save(state); render();
+    msg.innerHTML = `<span class="warn">Score ${score}/5. Penalty scheduled tomorrow at ${fmtTime(tomorrow)}.</span>`;
+  }
+
+  // ===== Export ICS =====
+  function exportICS(){
+    if(!state.schedule.length){
+      alert("No schedule to export. Build Schedule first.");
+      return;
+    }
+
+    const dtStamp = toICSDate(new Date());
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//CollinsOS//Motion-Lite//EN",
+      "CALSCALE:GREGORIAN"
+    ];
+
+    state.schedule.forEach(b=>{
+      const uidVal = `collins-${b.id}@motion-lite.local`;
+      const start = toICSDate(new Date(b.start));
+      const end = toICSDate(new Date(b.end));
+      const summary = escapeICS(`${b.name}`);
+      const desc = escapeICS(`Type: ${b.type}. Generated by Motion-Lite (Local).`);
+
+      lines.push("BEGIN:VEVENT");
+      lines.push(`UID:${uidVal}`);
+      lines.push(`DTSTAMP:${dtStamp}`);
+      lines.push(`DTSTART:${start}`);
+      lines.push(`DTEND:${end}`);
+      lines.push(`SUMMARY:${summary}`);
+      lines.push(`DESCRIPTION:${desc}`);
+      lines.push("END:VEVENT");
+    });
+
+    lines.push("END:VCALENDAR");
+
+    const blob = new Blob([lines.join("\r\n")], {type:"text/calendar"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "motion-lite-schedule.ics";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function toICSDate(d){
+    // iCalendar UTC format: YYYYMMDDTHHMMSSZ
+    const pad = (n)=> String(n).padStart(2,'0');
+    const utc = new Date(d.getTime());
+    return `${utc.getUTCFullYear()}${pad(utc.getUTCMonth()+1)}${pad(utc.getUTCDate())}T${pad(utc.getUTCHours())}${pad(utc.getUTCMinutes())}${pad(utc.getUTCSeconds())}Z`;
+  }
+  function escapeICS(s){
+    return String(s)
+      .replace(/\\/g, "\\\\")
+      .replace(/\n/g, "\\n")
+      .replace(/,/g, "\\,")
+      .replace(/;/g, "\\;");
+  }
+
+  // ===== Quick Build: Collins Day =====
+  function quickBuild(){
+    // Wipes tasks/events/schedule but keeps routines + settings
+    const now = new Date();
+    const start = new Date(now); start.setHours(6,0,0,0);
+    const end = new Date(now); end.setHours(21,0,0,0);
+    state.dayStart = start.toISOString();
+    state.dayEnd = end.toISOString();
+    state.breakMin = 5;
+    state.minBlock = 15;
+    state.idleFillMode = "approved";
+
+    // Default routines
+    const m = new Date(now); m.setHours(6,0,0,0);
+    const sd = new Date(now); sd.setHours(20,30,0,0);
+    state.routines.morningStartISO = m.toISOString();
+    state.routines.morningDurMin = 60;
+    state.routines.shutdownStartISO = sd.toISOString();
+    state.routines.shutdownDurMin = 30;
+
+    // Clear events except penalties (optional)
+    state.events = [];
+    state.tasks = [];
+    state.schedule = [];
+
+    // Add starter tasks aligned to your reality
+    const todayDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    state.tasks.push({ id: uid(), name:"Mission Critical: One meaningful task", durationMin:90, remainingMin:90, priority:3, dueDate: todayDate, done:false });
+    state.tasks.push({ id: uid(), name:"Gym / Run / PT", durationMin:45, remainingMin:45, priority:3, dueDate: todayDate, done:false });
+    state.tasks.push({ id: uid(), name:"Admin: Scheduling / Calls / Follow-ups", durationMin:30, remainingMin:30, priority:2, dueDate: todayDate, done:false });
+    state.tasks.push({ id: uid(), name:"Clean/Organize (anti-idle)", durationMin:30, remainingMin:30, priority:1, dueDate: null, done:false });
+
+    // Seed one fixed event slot
+    const e1s = new Date(now); e1s.setHours(7,30,0,0);
+    const e1e = addMins(e1s, 30);
+    state.events.push({ id: uid(), name:"Fixed: Daycare / Appointment", start: e1s.toISOString(), end: e1e.toISOString() });
+
+    save(state); render();
+  }
+
+  // ===== UI bindings =====
+  $("addTaskBtn").addEventListener("click", ()=>{
+    const name = $("tName").value.trim();
+    const dur = Number($("tDur").value);
+    const pri = Number($("tPri").value);
+    const due = $("tDue").value || null;
+    if(!name || !dur) return;
+
+    state.tasks.push({
+      id: uid(),
+      name,
+      durationMin: dur,
+      remainingMin: dur,
+      priority: pri,
+      dueDate: due,
+      done: false
+    });
+    $("tName").value = "";
+    save(state); render();
+  });
+
+  $("addEventBtn").addEventListener("click", ()=>{
+    const name = $("eName").value.trim();
+    const start = $("eStart").value;
+    const end = $("eEnd").value;
+    if(!name || !start || !end) return;
+
+    const s = parseDTLocal(start), e = parseDTLocal(end);
+    if(e <= s) return;
+
+    state.events.push({
+      id: uid(),
+      name,
+      start: s.toISOString(),
+      end: e.toISOString()
+    });
+    $("eName").value = "";
+    save(state); render();
+  });
+
+  $("saveRoutinesBtn").addEventListener("click", ()=>{
+    const ms = $("rMorningStart").value;
+    const md = Number($("rMorningDur").value || 0);
+    const ss = $("rShutdownStart").value;
+    const sd = Number($("rShutdownDur").value || 0);
+
+    if(ms) state.routines.morningStartISO = parseDTLocal(ms).toISOString();
+    state.routines.morningDurMin = md;
+
+    if(ss) state.routines.shutdownStartISO = parseDTLocal(ss).toISOString();
+    state.routines.shutdownDurMin = sd;
+
+    save(state);
+    render();
+  });
+
+  $("buildBtn").addEventListener("click", ()=> buildSchedule({keepDone:false}));
+  $("rebuildBtn").addEventListener("click", ()=> buildSchedule({keepDone:true}));
+
+  $("dayStart").addEventListener("change", ()=>{ state.dayStart = parseDTLocal($("dayStart").value).toISOString(); save(state); });
+  $("dayEnd").addEventListener("change", ()=>{ state.dayEnd = parseDTLocal($("dayEnd").value).toISOString(); save(state); });
+  $("breakMin").addEventListener("change", ()=>{ state.breakMin = Number($("breakMin").value||0); save(state); });
+  $("minBlock").addEventListener("change", ()=>{ state.minBlock = Number($("minBlock").value||15); save(state); });
+  $("idleFillMode").addEventListener("change", ()=>{ state.idleFillMode = $("idleFillMode").value; save(state); });
+
+  $("applyScoreBtn").addEventListener("click", applyScore);
+  $("icsBtn").addEventListener("click", exportICS);
+  $("quickBtn").addEventListener("click", quickBuild);
+
+  $("resetBtn").addEventListener("click", ()=>{
+    localStorage.removeItem(KEY);
+    location.reload();
+  });
+
+  $("exportBtn").addEventListener("click", ()=>{
+    const blob = new Blob([JSON.stringify(state,null,2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "motion-lite-export.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Seed date inputs
+  (function seedInputs(){
+    const now = new Date();
+    $("tDue").value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+
+    const start = new Date(now); start.setHours(7,30,0,0);
+    const end = new Date(now); end.setHours(8,0,0,0);
+    $("eStart").value = toDTLocalValue(start);
+    $("eEnd").value = toDTLocalValue(end);
+  })();
+
+  render();
+</script>
+</body>
+</html>
